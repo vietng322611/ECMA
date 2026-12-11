@@ -112,6 +112,11 @@ if (args.Contains("--seed", StringComparer.Ordinal))
 
 // Safe errors in every environment; detailed diagnostics remain in server logs.
 app.UseExceptionHandler("/error");
+// Friendly pages for status-only responses (unmatched routes, 405, ...) that would otherwise have an empty body.
+// Requests for static files keep their bare status so browsers do not parse HTML as CSS/JS.
+app.UseWhen(
+    context => !Path.HasExtension(context.Request.Path),
+    branch => branch.UseStatusCodePagesWithReExecute("/status/{0}"));
 if (!app.Environment.IsDevelopment())
 {
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.

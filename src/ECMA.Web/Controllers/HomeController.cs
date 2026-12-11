@@ -37,4 +37,26 @@ public class HomeController(PublicEventService publicEvents) : Controller
     {
         return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
     }
+
+    // Rendered through UseStatusCodePagesWithReExecute for responses that would otherwise be an empty body.
+    [Route("status/{code:int}"), ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public IActionResult Status(int code)
+    {
+        var statusCode = code is >= 400 and < 600 ? code : StatusCodes.Status404NotFound;
+        Response.StatusCode = statusCode;
+        return View("StatusMessage", new StatusMessageViewModel
+        {
+            StatusCode = statusCode,
+            Message = statusCode switch
+            {
+                StatusCodes.Status404NotFound => "Trang bạn tìm không tồn tại hoặc đã bị di chuyển.",
+                StatusCodes.Status403Forbidden => "Bạn không có quyền thực hiện thao tác này.",
+                StatusCodes.Status405MethodNotAllowed => "Phương thức gửi lên không được hỗ trợ cho địa chỉ này.",
+                StatusCodes.Status410Gone => "Nội dung này đã bị gỡ bỏ.",
+                _ => "Yêu cầu không thể xử lý. Vui lòng thử lại."
+            },
+            BackUrl = "/",
+            BackLabel = "Về trang tra cứu sự kiện"
+        });
+    }
 }
