@@ -16,10 +16,10 @@
 <div class="detail-actions">
 @if (e.CanManage) { <a class="button button-secondary" asp-controller="Events" asp-action="Details" asp-route-id="@e.Id">Quản lý sự kiện</a> }
 </div></header>
-<div class="detail-layout"><main class="detail-main"><section class="agenda-section" aria-labelledby="agenda-title"><div class="section-heading"><div><p class="eyebrow">Lịch trình</p><h2 id="agenda-title">Chương trình</h2></div></div>
+<div class="detail-layout"><div class="detail-main"><section class="agenda-section" aria-labelledby="agenda-title"><div class="section-heading"><div><p class="eyebrow">Lịch trình</p><h2 id="agenda-title">Chương trình</h2></div></div>
 @if (e.Agenda.Count == 0) { <div class="empty-state"><h3>Chưa có chương trình</h3><p>Sự kiện này không có mục chương trình.</p></div> }
 else { <div class="agenda-list">@foreach (var group in groups) { <section class="agenda-day"><h3>@group.Key.ToString("dddd, dd/MM/yyyy", new System.Globalization.CultureInfo("vi-VN"))</h3><div>@foreach (var item in group) { <article class="agenda-item"><time>@VietnamTime.Format(item.StartAt, "HH:mm")<span>@VietnamTime.Format(item.EndAt, "HH:mm")</span></time><div><h4>@item.Title</h4>@if (!string.IsNullOrWhiteSpace(item.Content)) { <p>@item.Content</p> }</div></article> }</div></section> }</div> }
-</section></main>
+</section></div>
 <aside class="detail-sidebar" aria-label="Thông tin sự kiện">
 <section class="registration-panel" aria-labelledby="registration-title"><h2 id="registration-title">Đăng ký tham dự</h2>
 <p class="availability availability-@e.Availability.ToString().ToLowerInvariant()">@Labels.Availability(e.Availability)</p>
