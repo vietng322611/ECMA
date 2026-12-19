@@ -9,6 +9,7 @@
 .idea/
 _ReSharper*/
 *.DotSettings
+.vscode/
 # Build Results
 [Bb]in/
 [Oo]bj/

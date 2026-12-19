@@ -96,7 +96,7 @@ create index if not exists "IX_registrations_checked_in_by" on registrations (ch
 create unique index if not exists uq_registrations_code on registrations (code);
 create unique index if not exists uq_registrations_event_user on registrations (event_id, user_id);
 
--- clean previous demo data
+-- clean previous demo data (old demo_* seed)
 
 delete from registrations
 where event_id in (select id from events where owner_id in ('30000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000003'))
@@ -110,142 +110,290 @@ where owner_id in ('30000000-0000-4000-8000-000000000001', '30000000-0000-4000-8
 
 delete from users where username like 'demo\_%';
 
--- users
+-- clean previous black-box test fixture data, including mutation left by tests
+
+delete from registrations
+where user_id in (select id from users where username in ('admin01', 'admin02', 'org01', 'org02', 'att01', 'att02', 'att03', 'att04', 'att05', 'inactive01', 'tester01', 'abcd'))
+   or cancelled_by in (select id from users where username in ('admin01', 'admin02', 'org01', 'org02', 'att01', 'att02', 'att03', 'att04', 'att05', 'inactive01', 'tester01', 'abcd'))
+   or checked_in_by in (select id from users where username in ('admin01', 'admin02', 'org01', 'org02', 'att01', 'att02', 'att03', 'att04', 'att05', 'inactive01', 'tester01', 'abcd'))
+   or event_id in (select id from events where owner_id in (select id from users where username in ('admin01', 'admin02', 'org01', 'org02', 'att01', 'att02', 'att03', 'att04', 'att05', 'inactive01', 'tester01', 'abcd'))
+                                    or cancelled_by in (select id from users where username in ('admin01', 'admin02', 'org01', 'org02', 'att01', 'att02', 'att03', 'att04', 'att05', 'inactive01', 'tester01', 'abcd')));
+
+delete from agenda_items
+where event_id in (select id from events where owner_id in (select id from users where username in ('admin01', 'admin02', 'org01', 'org02', 'att01', 'att02', 'att03', 'att04', 'att05', 'inactive01', 'tester01', 'abcd'))
+                                    or cancelled_by in (select id from users where username in ('admin01', 'admin02', 'org01', 'org02', 'att01', 'att02', 'att03', 'att04', 'att05', 'inactive01', 'tester01', 'abcd')));
+
+delete from events
+where owner_id in (select id from users where username in ('admin01', 'admin02', 'org01', 'org02', 'att01', 'att02', 'att03', 'att04', 'att05', 'inactive01', 'tester01', 'abcd'))
+   or cancelled_by in (select id from users where username in ('admin01', 'admin02', 'org01', 'org02', 'att01', 'att02', 'att03', 'att04', 'att05', 'inactive01', 'tester01', 'abcd'));
+
+delete from users where username in ('admin01', 'admin02', 'org01', 'org02', 'att01', 'att02', 'att03', 'att04', 'att05', 'inactive01', 'tester01', 'abcd');
+
+-- test accounts (password: Passw0rd1)
 
 insert into users (id, username, password_hash, security_stamp, full_name, role, status, created_at) values
-('10000000-0000-4000-8000-000000000001', 'demo_admin', 'AQAAAAIAAzRQAAAAENhvjnZ5IahisqcznlYhbL0aMUofitdkOdeqOErm2b6trDm78X2KK7aa8o0OQnJKPw==', replace(gen_random_uuid()::text, '-', ''), 'Quản trị viên Demo', 2, 0, now() - interval '120 days'),
-('10000000-0000-4000-8000-000000000002', 'demo_admin_2', 'AQAAAAIAAzRQAAAAENhvjnZ5IahisqcznlYhbL0aMUofitdkOdeqOErm2b6trDm78X2KK7aa8o0OQnJKPw==', replace(gen_random_uuid()::text, '-', ''), 'Quản trị viên Dự phòng', 2, 0, now() - interval '118 days'),
-('30000000-0000-4000-8000-000000000001', 'demo_organizer_1', 'AQAAAAIAAzRQAAAAEG0RrOQJmQSGWuWiPidRSBl8MP+jyo+uG3Ju0iBPeyFj4Yy0Ck3LR+EocGDbWj8lgQ==', replace(gen_random_uuid()::text, '-', ''), 'Nguyễn Minh Anh', 1, 0, now() - interval '115 days'),
-('30000000-0000-4000-8000-000000000002', 'demo_organizer_2', 'AQAAAAIAAzRQAAAAEG0RrOQJmQSGWuWiPidRSBl8MP+jyo+uG3Ju0iBPeyFj4Yy0Ck3LR+EocGDbWj8lgQ==', replace(gen_random_uuid()::text, '-', ''), 'Trần Thu Hà', 1, 0, now() - interval '112 days'),
-('30000000-0000-4000-8000-000000000003', 'demo_organizer_3', 'AQAAAAIAAzRQAAAAEG0RrOQJmQSGWuWiPidRSBl8MP+jyo+uG3Ju0iBPeyFj4Yy0Ck3LR+EocGDbWj8lgQ==', replace(gen_random_uuid()::text, '-', ''), 'Phan Quốc Vinh', 1, 0, now() - interval '110 days');
-
-insert into users (id, username, password_hash, security_stamp, full_name, role, status, created_at)
-select md5('demo-user-' || i)::uuid,
-       'demo_att_' || lpad(i::text, 2, '0'),
-       'AQAAAAIAAzRQAAAAEA/6ZNM6YeN7cuyGW444TMCY76GMXBNEFCsBKgp89fI6AV3O1FTh/3+k6bFDcRlEaQ==',
-       replace(gen_random_uuid()::text, '-', ''),
-       (array['Nguyễn', 'Trần', 'Lê', 'Phạm', 'Hoàng', 'Vũ', 'Đặng', 'Bùi', 'Đỗ', 'Ngô'])[1 + (i * 3) % 10]
-           || ' ' || (array['Văn An', 'Thị Bình', 'Minh Châu', 'Quốc Cường', 'Thu Dung', 'Hải Đăng', 'Ngọc Hà', 'Tuấn Kiệt'])[1 + (i * 5) % 8],
-       0, 0,
-       now() - make_interval(days => 100 - i)
-from generate_series(1, 45) i;
+('11111111-1111-4111-8111-111111111111', 'admin01', 'AQAAAAIAAzRQAAAAEC8avPCWgzZ05S2yUyrsFeIHrZgZAaojw+Ix7onEPp4SU047Ofe335U8IiWrjUfarg==', replace(gen_random_uuid()::text, '-', ''), 'Quản trị viên Một', 2, 0, now() - interval '120 days'),
+('11111111-1111-4111-8111-111111111112', 'admin02', 'AQAAAAIAAzRQAAAAEC8avPCWgzZ05S2yUyrsFeIHrZgZAaojw+Ix7onEPp4SU047Ofe335U8IiWrjUfarg==', replace(gen_random_uuid()::text, '-', ''), 'Quản trị viên Hai', 2, 0, now() - interval '118 days'),
+('22222222-2222-4222-8222-222222222221', 'org01', 'AQAAAAIAAzRQAAAAEC8avPCWgzZ05S2yUyrsFeIHrZgZAaojw+Ix7onEPp4SU047Ofe335U8IiWrjUfarg==', replace(gen_random_uuid()::text, '-', ''), 'Nguyễn Minh Anh', 1, 0, now() - interval '115 days'),
+('22222222-2222-4222-8222-222222222222', 'org02', 'AQAAAAIAAzRQAAAAEC8avPCWgzZ05S2yUyrsFeIHrZgZAaojw+Ix7onEPp4SU047Ofe335U8IiWrjUfarg==', replace(gen_random_uuid()::text, '-', ''), 'Trần Thu Hà', 1, 0, now() - interval '112 days'),
+('33333333-3333-4333-8333-333333333331', 'att01', 'AQAAAAIAAzRQAAAAEC8avPCWgzZ05S2yUyrsFeIHrZgZAaojw+Ix7onEPp4SU047Ofe335U8IiWrjUfarg==', replace(gen_random_uuid()::text, '-', ''), 'Lê Văn An', 0, 0, now() - interval '110 days'),
+('33333333-3333-4333-8333-333333333332', 'att02', 'AQAAAAIAAzRQAAAAEC8avPCWgzZ05S2yUyrsFeIHrZgZAaojw+Ix7onEPp4SU047Ofe335U8IiWrjUfarg==', replace(gen_random_uuid()::text, '-', ''), 'Phạm Thị Bình', 0, 0, now() - interval '108 days'),
+('33333333-3333-4333-8333-333333333333', 'att03', 'AQAAAAIAAzRQAAAAEC8avPCWgzZ05S2yUyrsFeIHrZgZAaojw+Ix7onEPp4SU047Ofe335U8IiWrjUfarg==', replace(gen_random_uuid()::text, '-', ''), 'Hoàng Văn Cường', 0, 0, now() - interval '106 days'),
+('33333333-3333-4333-8333-333333333334', 'att04', 'AQAAAAIAAzRQAAAAEC8avPCWgzZ05S2yUyrsFeIHrZgZAaojw+Ix7onEPp4SU047Ofe335U8IiWrjUfarg==', replace(gen_random_uuid()::text, '-', ''), 'Đỗ Thị Dung', 0, 0, now() - interval '104 days'),
+('33333333-3333-4333-8333-333333333335', 'att05', 'AQAAAAIAAzRQAAAAEC8avPCWgzZ05S2yUyrsFeIHrZgZAaojw+Ix7onEPp4SU047Ofe335U8IiWrjUfarg==', replace(gen_random_uuid()::text, '-', ''), 'Vũ Văn Đăng', 0, 0, now() - interval '102 days'),
+('33333333-3333-4333-8333-333333333339', 'inactive01', 'AQAAAAIAAzRQAAAAEC8avPCWgzZ05S2yUyrsFeIHrZgZAaojw+Ix7onEPp4SU047Ofe335U8IiWrjUfarg==', replace(gen_random_uuid()::text, '-', ''), 'Bùi Thị Em', 0, 1, now() - interval '100 days');
 
 -- events
 
-insert into events (id, owner_id, type, title, description, location, start_at, end_at, capacity, status, created_at, is_deleted, cancelled_at, cancelled_by, cancel_reason)
-with cal as (
-    select d::date as day
-    from generate_series(date_trunc('month', now())::date,
-                         (date_trunc('month', now()) + interval '1 month - 1 day')::date,
-                         interval '1 day') d
-), slots as (
-    select c.day, s.n as slot
-    from cal c
-    cross join lateral generate_series(1, 2 + abs(hashtextextended('count' || c.day, 0)) % 3) s(n)
-), base as (
-    select sl.day, sl.slot,
-           case when sl.day = current_date and sl.slot = 1 then date_trunc('hour', now()) - interval '2 hours'
-                when sl.day = current_date and sl.slot = 2 then date_trunc('hour', now()) - interval '1 hour'
-                else sl.day + (array['08:00', '09:30', '14:00', '15:30', '18:00'])[1 + (abs(hashtextextended('t' || sl.day || sl.slot, 0)) % 5)::int]::time
-           end as start_at,
-           case when sl.day = current_date and sl.slot = 1 then 6
-                when sl.day = current_date and sl.slot = 2 then 5
-                else 2 + (abs(hashtextextended('days' || sl.day || sl.slot, 0)) % 6)::int
-           end as hours,
-           (abs(hashtextextended('kind' || sl.day || sl.slot, 0)) % 3) = 0 as is_conf,
-           (80 + abs(hashtextextended('cap' || sl.day || sl.slot, 0)) % 220)::int as capacity,
-           (abs(hashtextextended('tix' || sl.day || sl.slot, 0)) % 10)::int as tix,
-           (array['30000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000003']::uuid[])[1 + (abs(hashtextextended('own' || sl.day || sl.slot, 0)) % 3)::int] as owner_id
-    from slots sl
-), shaped as (
-    select b.*,
-           b.start_at + make_interval(hours => b.hours) as end_at,
-           least(b.start_at - make_interval(days => 10 + (abs(hashtextextended('cr' || b.day || b.slot, 0)) % 15)::int),
-                 now() - interval '2 hours') as created_at
-    from base b
-), ranked as (
-    select s.*, row_number() over (order by s.start_at, s.slot) as k from shaped s
-), decided as (
-    select r.*,
-           case when r.end_at <= now() then 1
-                when r.start_at <= now() then 1
-                when r.k % 23 = 7 then 2
-                when r.k % 17 = 5 then 2
-                when r.k % 11 = 0 then 0
-                when r.k % 29 = 3 then 0
-                else 1 end as st
-    from ranked r
+with base as (
+    select
+        (date_trunc('day', now() at time zone 'Asia/Ho_Chi_Minh') at time zone 'Asia/Ho_Chi_Minh') as d0,
+        ((date_trunc('day', now() at time zone 'Asia/Ho_Chi_Minh') + interval '1 day') at time zone 'Asia/Ho_Chi_Minh') as d1,
+        ((date_trunc('day', now() at time zone 'Asia/Ho_Chi_Minh') + interval '2 days') at time zone 'Asia/Ho_Chi_Minh') as d2,
+        ((date_trunc('day', now() at time zone 'Asia/Ho_Chi_Minh') + interval '3 days') at time zone 'Asia/Ho_Chi_Minh') as d3,
+        ((date_trunc('day', now() at time zone 'Asia/Ho_Chi_Minh') + interval '4 days') at time zone 'Asia/Ho_Chi_Minh') as d4,
+        ((date_trunc('day', now() at time zone 'Asia/Ho_Chi_Minh') + interval '5 days') at time zone 'Asia/Ho_Chi_Minh') as d5,
+        ((date_trunc('day', now() at time zone 'Asia/Ho_Chi_Minh') + interval '6 days') at time zone 'Asia/Ho_Chi_Minh') as d6,
+        ((date_trunc('day', now() at time zone 'Asia/Ho_Chi_Minh') + interval '7 days') at time zone 'Asia/Ho_Chi_Minh') as d7,
+        ((date_trunc('day', now() at time zone 'Asia/Ho_Chi_Minh') + interval '8 days') at time zone 'Asia/Ho_Chi_Minh') as d8
+),
+fixture as (
+    -- org01: Draft Event, tomorrow 08:00-11:00
+    select '0a000001-0000-4000-8000-000000000001'::uuid as id, '22222222-2222-4222-8222-222222222221'::uuid as owner_id,
+           0 as type, 'Sự kiện Bản nháp Hợp lệ'::varchar(100) as title,
+           'Sự kiện bản nháp dùng để kiểm thử công bố.'::varchar(3000) as description,
+           'Trung tâm Hội nghị Quốc gia, Hà Nội'::varchar(200) as location,
+           d1 + interval '8 hours' as start_at, d1 + interval '11 hours' as end_at, 100 as capacity, 0 as status,
+           false as is_deleted, null::timestamptz as cancelled_at, null::uuid as cancelled_by, null::varchar(200) as cancel_reason
+    from base
+    union all
+    -- org01: Draft Conference C1, tomorrow 08:00-12:00, no agenda
+    select '0a000001-0000-4000-8000-000000000002'::uuid, '22222222-2222-4222-8222-222222222221'::uuid,
+           1, 'Hội nghị C1 - Lập trình', 'Hội nghị bản nháp chưa có chương trình.', 'Trung tâm Hội nghị Quốc gia, Hà Nội',
+           d1 + interval '8 hours', d1 + interval '12 hours', 150, 0, false, null, null, null
+    from base
+    union all
+    -- org01: Published Event capacity 100, tomorrow+2 09:00-12:00, 2 Confirmed registrations
+    select '0a000001-0000-4000-8000-000000000003'::uuid, '22222222-2222-4222-8222-222222222221'::uuid,
+           0, 'Hội thảo Sản phẩm (Sức chứa 100)', 'Sự kiện đã công bố dùng để kiểm thử chỉnh sửa và hủy.', 'Đại học Bách khoa Hà Nội',
+           d2 + interval '9 hours', d2 + interval '12 hours', 100, 1, false, null, null, null
+    from base
+    union all
+    -- org01: Published upcoming Event at Ho Chi Minh
+    select '0a000001-0000-4000-8000-000000000004'::uuid, '22222222-2222-4222-8222-222222222221'::uuid,
+           0, 'Hội thảo Chuyển đổi số Doanh nghiệp', 'Sự kiện tại Hồ Chí Minh dùng để kiểm thử tìm kiếm theo địa điểm.', 'Trung tâm Hội nghị, 123 Lê Lợi, TP. Hồ Chí Minh',
+           d3 + interval '9 hours', d3 + interval '11 hours', 80, 1, false, null, null, null
+    from base
+    union all
+    -- org01: Published upcoming Conference with valid agenda and touching-boundary items
+    select '0a000001-0000-4000-8000-000000000005'::uuid, '22222222-2222-4222-8222-222222222221'::uuid,
+           1, 'Hội nghị Công nghệ Thường niên', 'Hội nghị đã công bố có chương trình hợp lệ.', 'Trung tâm Hội nghị Quốc gia, Hà Nội',
+           d2 + interval '8 hours', d2 + interval '12 hours', 200, 1, false, null, null, null
+    from base
+    union all
+    -- org01: Published upcoming full event (remaining seats = 0)
+    select '0a000001-0000-4000-8000-000000000006'::uuid, '22222222-2222-4222-8222-222222222221'::uuid,
+           0, 'Sự kiện Đã đủ chỗ', 'Sự kiện đã công bố với sức chứa một và đã kín chỗ.', 'Trung tâm Hội nghị, Đà Nẵng',
+           d4 + interval '9 hours', d4 + interval '11 hours', 1, 1, false, null, null, null
+    from base
+    union all
+    -- org01: Published upcoming event starting at 00:00 UTC+7 tomorrow
+    select '0a000001-0000-4000-8000-000000000007'::uuid, '22222222-2222-4222-8222-222222222221'::uuid,
+           0, 'Sự kiện Nửa đêm', 'Sự kiện bắt đầu đúng nửa đêm theo giờ Việt Nam.', 'Trung tâm Hội nghị, Cần Thơ',
+           d1, d1 + interval '2 hours', 50, 1, false, null, null, null
+    from base
+    union all
+    -- org01: E1, Published upcoming Event capacity 2
+    select '0a000001-0000-4000-8000-000000000008'::uuid, '22222222-2222-4222-8222-222222222221'::uuid,
+           0, 'Sự kiện E1', 'Sự kiện đăng ký kiểm thử, sức chứa hai.', 'Đại học Bách khoa Hà Nội',
+           d5 + interval '9 hours', d5 + interval '11 hours', 2, 1, false, null, null, null
+    from base
+    union all
+    -- org01: E2, Published ongoing Event
+    select '0a000001-0000-4000-8000-000000000009'::uuid, '22222222-2222-4222-8222-222222222221'::uuid,
+           0, 'Sự kiện E2', 'Sự kiện đang diễn ra dùng để kiểm thử đóng đăng ký.', 'Đại học Bách khoa Hà Nội',
+           date_trunc('minute', now()) - interval '2 hours', date_trunc('minute', now()) + interval '6 hours', 20, 1, false, null, null, null
+    from base
+    union all
+    -- org01: S1, Published ongoing Event, capacity 10, 4 Confirmed (1 checked in), 1 Cancelled
+    select '0a000001-0000-4000-8000-00000000000a'::uuid, '22222222-2222-4222-8222-222222222221'::uuid,
+           0, 'Sự kiện S1', 'Sự kiện thống kê với bốn đăng ký xác nhận và một đăng ký hủy.', 'Trung tâm Hội nghị, Hà Nội',
+           date_trunc('minute', now()) - interval '1 hour', date_trunc('minute', now()) + interval '5 hours', 10, 1, false, null, null, null
+    from base
+    union all
+    -- org01: S0, Published upcoming Event with no registrations
+    select '0a000001-0000-4000-8000-00000000000b'::uuid, '22222222-2222-4222-8222-222222222221'::uuid,
+           0, 'Sự kiện S0', 'Sự kiện chưa có đăng ký để kiểm thử thống kê bằng không.', 'Trung tâm Hội nghị, Hà Nội',
+           d8 + interval '14 hours', d8 + interval '16 hours', 20, 1, false, null, null, null
+    from base
+    union all
+    -- org01: Published upcoming Event with SELF, MANAGER cancelled registrations
+    select '0a000001-0000-4000-8000-00000000000c'::uuid, '22222222-2222-4222-8222-222222222221'::uuid,
+           0, 'Sự kiện Trạng thái Đăng ký', 'Sự kiện có đăng ký xác nhận và các đăng ký đã hủy.', 'Trung tâm Hội nghị, Đà Nẵng',
+           d6 + interval '9 hours', d6 + interval '11 hours', 30, 1, false, null, null, null
+    from base
+    union all
+    -- org01: Cancelled Event with EVENT-cancelled registration
+    select '0a000001-0000-4000-8000-00000000000d'::uuid, '22222222-2222-4222-8222-222222222221'::uuid,
+           0, 'Sự kiện Đã hủy có đăng ký', 'Sự kiện đã hủy với đăng ký bị hủy theo nguồn sự kiện.', 'Trung tâm Hội nghị, Hà Nội',
+           d7 + interval '9 hours', d7 + interval '11 hours', 50, 2, false, now() - interval '1 day', '22222222-2222-4222-8222-222222222221'::uuid, 'Diễn giả bận đột xuất'
+    from base
+    union all
+    -- org01: Cancelled Event without registrations
+    select '0a000001-0000-4000-8000-00000000000e'::uuid, '22222222-2222-4222-8222-222222222221'::uuid,
+           0, 'Sự kiện Đã hủy Không đăng ký', 'Sự kiện đã hủy chưa từng có đăng ký.', 'Trung tâm Hội nghị, Hà Nội',
+           d8 + interval '9 hours', d8 + interval '11 hours', 40, 2, false, now() - interval '2 days', '22222222-2222-4222-8222-222222222221'::uuid, 'Trùng lịch tổ chức'
+    from base
+    union all
+    -- org01: Completed Event (Published, past end)
+    select '0a000001-0000-4000-8000-00000000000f'::uuid, '22222222-2222-4222-8222-222222222221'::uuid,
+           0, 'Sự kiện Đã kết thúc', 'Sự kiện đã công bố và quá giờ kết thúc.', 'Trung tâm Hội nghị, Hà Nội',
+           d0 - interval '5 days' + interval '9 hours', d0 - interval '5 days' + interval '11 hours', 50, 1, false, null, null, null
+    from base
+    union all
+    -- org01: deleted Draft
+    select '0a000001-0000-4000-8000-000000000010'::uuid, '22222222-2222-4222-8222-222222222221'::uuid,
+           0, 'Bản nháp Đã xóa', 'Sự kiện bản nháp đã bị xóa mềm.', 'Trung tâm Hội nghị, Hà Nội',
+           d2 + interval '13 hours', d2 + interval '15 hours', 40, 0, true, null, null, null
+    from base
+    union all
+    -- org02: Draft Event
+    select '0b000001-0000-4000-8000-000000000001'::uuid, '22222222-2222-4222-8222-222222222222'::uuid,
+           0, 'Sự kiện org02 Bản nháp', 'Sự kiện bản nháp của người tổ chức thứ hai.', 'Trung tâm Hội nghị, Hà Nội',
+           d1 + interval '9 hours', d1 + interval '10 hours', 50, 0, false, null, null, null
+    from base
+    union all
+    -- org02: Published upcoming Event
+    select '0b000001-0000-4000-8000-000000000002'::uuid, '22222222-2222-4222-8222-222222222222'::uuid,
+           0, 'Hội thảo org02 Công khai', 'Sự kiện đã công bố của người tổ chức thứ hai.', 'Trung tâm Hội nghị, Hà Nội',
+           d4 + interval '13 hours', d4 + interval '15 hours', 60, 1, false, null, null, null
+    from base
+    union all
+    -- org02: Cancelled Event
+    select '0b000001-0000-4000-8000-000000000003'::uuid, '22222222-2222-4222-8222-222222222222'::uuid,
+           0, 'Sự kiện org02 Đã hủy', 'Sự kiện đã hủy của người tổ chức thứ hai.', 'Trung tâm Hội nghị, Hà Nội',
+           d5 + interval '13 hours', d5 + interval '15 hours', 40, 2, false, now() - interval '1 day', '22222222-2222-4222-8222-222222222222'::uuid, 'Không đủ diễn giả'
+    from base
+    union all
+    -- org02: Completed Event
+    select '0b000001-0000-4000-8000-000000000004'::uuid, '22222222-2222-4222-8222-222222222222'::uuid,
+           0, 'Sự kiện org02 Đã kết thúc', 'Sự kiện đã kết thúc của người tổ chức thứ hai.', 'Trung tâm Hội nghị, Hà Nội',
+           d0 - interval '4 days' + interval '9 hours', d0 - interval '4 days' + interval '11 hours', 40, 1, false, null, null, null
+    from base
 )
-select md5('event-' || d.day || '-' || d.slot)::uuid,
-       d.owner_id,
-       case when d.is_conf then 1 else 0 end,
-       case when d.is_conf
-            then 'Hội nghị ' || (array['chuyển đổi số trong giáo dục', 'trí tuệ nhân tạo ứng dụng', 'an toàn thông tin doanh nghiệp', 'kinh tế số và thương mại điện tử', 'công nghệ chuỗi khối', 'dữ liệu lớn và phân tích', 'điện toán đám mây', 'khởi nghiệp đổi mới sáng tạo', 'thành phố thông minh', 'năng lượng tái tạo'])[1 + d.tix % 10]
-            else (array['Hội thảo kỹ thuật phần mềm', 'Workshop thiết kế sản phẩm', 'Seminar kiến trúc hệ thống', 'Meetup cộng đồng lập trình', 'Tọa đàm kỹ năng nghề nghiệp', 'Lớp học trực tuyến mở', 'Cuộc thi lập trình', 'Ngày hội tuyển dụng công nghệ'])[1 + d.tix % 8]
-                 || ' - Phiên ' || d.slot
-       end,
-       case when d.is_conf then 'Chương trình quy tụ các chuyên gia, diễn giả và cộng đồng quan tâm đến '
-                 || (array['chuyển đổi số trong giáo dục', 'trí tuệ nhân tạo ứng dụng', 'an toàn thông tin doanh nghiệp', 'kinh tế số và thương mại điện tử', 'công nghệ chuỗi khối', 'dữ liệu lớn và phân tích', 'điện toán đám mây', 'khởi nghiệp đổi mới sáng tạo', 'thành phố thông minh', 'năng lượng tái tạo'])[1 + d.tix % 10]
-            else 'Buổi sinh hoạt chuyên đề dành cho người làm công nghệ, tập trung vào '
-                 || (array['kỹ thuật phần mềm', 'thiết kế sản phẩm', 'kiến trúc hệ thống', 'cộng đồng lập trình', 'kỹ năng nghề nghiệp', 'học trực tuyến', 'lập trình thi đấu', 'tuyển dụng công nghệ'])[1 + d.tix % 8]
-       end || ' Nội dung gồm báo cáo chuyên đề, thảo luận nhóm và phần hỏi đáp với diễn giả.',
-       (array['Trung tâm Hội nghị Quốc gia, Hà Nội', 'Khách sạn Rex, TP. Hồ Chí Minh', 'Đại học Bách khoa Hà Nội', 'Trung tâm Đổi mới Sáng tạo, Đà Nẵng', 'Innovation Hub, TP. Thủ Đức', 'Cung Văn hóa Hữu nghị Việt Xô', 'Khách sạn Melia, Hà Nội', 'Trường Đại học Cần Thơ'])[1 + (abs(hashtextextended('loc' || d.day || d.slot, 0)) % 8)::int],
-       d.start_at,
-       d.end_at,
-       d.capacity,
-       d.st,
-       d.created_at,
-       d.st = 0 and d.k % 29 = 3,
-       case when d.st = 2 then d.start_at - interval '3 days' end,
-       case when d.st = 2 then d.owner_id end,
-       case when d.st = 2 then (array['Trùng lịch với sự kiện khác', 'Diễn giả chính không thể tham dự', 'Điều kiện tổ chức không đảm bảo', 'Số lượng đăng ký quá thấp'])[1 + (abs(hashtextextended('why' || d.day || d.slot, 0)) % 4)::int] end
-from decided d;
+insert into events (id, owner_id, type, title, description, location, start_at, end_at, capacity, status, created_at, is_deleted, cancelled_at, cancelled_by, cancel_reason)
+select id, owner_id, type, title, description, location, start_at, end_at, capacity, status,
+       start_at - interval '10 days', is_deleted, cancelled_at, cancelled_by, cancel_reason
+from fixture;
 
--- agenda
+-- agenda for the published conference (touching boundary items are valid)
 
 insert into agenda_items (id, event_id, title, content, start_at, end_at)
-select md5('agenda-' || e.id || i)::uuid,
-       e.id,
-       (array['Khai mạc và giới thiệu chương trình', 'Phiên báo cáo chính', 'Tọa đàm và hỏi đáp', 'Tổng kết và bế mạc'])[i],
-       null,
-       e.start_at + make_interval(mins => (i - 1) * 90),
-       e.start_at + make_interval(mins => (i - 1) * 90 + 50)
-from events e
-cross join generate_series(1, 4) i
-where e.type = 1
-  and e.owner_id in ('30000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000003')
-  and e.start_at + make_interval(mins => (i - 1) * 90 + 50) <= e.end_at;
+with base as (
+    select ((date_trunc('day', now() at time zone 'Asia/Ho_Chi_Minh') + interval '2 days') at time zone 'Asia/Ho_Chi_Minh') as d2
+)
+select '0a000001-0000-4000-8000-000000000101'::uuid, '0a000001-0000-4000-8000-000000000005'::uuid,
+       'Khai mạc', 'Giới thiệu chương trình hội nghị.', d2 + interval '8 hours', d2 + interval '8 hours 30 minutes' from base
+union all
+select '0a000001-0000-4000-8000-000000000102'::uuid, '0a000001-0000-4000-8000-000000000005'::uuid,
+       'Phiên toàn thể', 'Báo cáo chính của hội nghị.', d2 + interval '8 hours 30 minutes', d2 + interval '10 hours' from base
+union all
+select '0a000001-0000-4000-8000-000000000103'::uuid, '0a000001-0000-4000-8000-000000000005'::uuid,
+       'Nghỉ giải lao', null, d2 + interval '10 hours', d2 + interval '10 hours 15 minutes' from base
+union all
+select '0a000001-0000-4000-8000-000000000104'::uuid, '0a000001-0000-4000-8000-000000000005'::uuid,
+       'Phiên chuyên đề', 'Thảo luận theo nhóm chuyên môn.', d2 + interval '10 hours 15 minutes', d2 + interval '11 hours 30 minutes' from base;
 
 -- registrations
 
-insert into registrations (id, event_id, user_id, code, status, registered_at, cancel_source, cancelled_at, cancel_reason, cancelled_by, checked_in_at, checked_in_by)
-with pairs as (
-    select e.id as event_id, e.owner_id, e.start_at,
-           u.id as user_id,
-           abs(hashtextextended('reg' || e.id || u.id, 0)) as hv
-    from events e
-    join users u on u.role = 0 and u.status = 0 and u.username like 'demo\_%'
-    where e.status = 1
-      and e.owner_id in ('30000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000003')
-      and abs(hashtextextended('reg' || e.id || u.id, 0)) % 100 < 45
-), shaped as (
-    select p.*,
-           p.start_at - make_interval(days => 3 + (p.hv % 18)::int) as registered_at,
-           (p.hv % 100) < 12 as is_cancelled,
-           (p.hv % 3)::int as source,
-           p.start_at + make_interval(mins => (p.hv % 90)::int) <= now() as is_checked_in
-    from pairs p
+with regs as (
+    -- Published Event capacity 100: 2 Confirmed
+    select '00000000-0000-4000-8000-000000000001'::uuid as id, '0a000001-0000-4000-8000-000000000003'::uuid as event_id,
+           '33333333-3333-4333-8333-333333333331'::uuid as user_id, 'REG-000000000001'::varchar(16) as code, 0 as status,
+           null::integer as cancel_source, null::timestamptz as cancelled_at, null::varchar(200) as cancel_reason, null::uuid as cancelled_by,
+           null::timestamptz as checked_in_at, null::uuid as checked_in_by
+    union all
+    select '00000000-0000-4000-8000-000000000002'::uuid, '0a000001-0000-4000-8000-000000000003'::uuid,
+           '33333333-3333-4333-8333-333333333332'::uuid, 'REG-000000000002', 0,
+           null, null, null, null, null, null
+    union all
+    -- Full event: 1 Confirmed
+    select '00000000-0000-4000-8000-000000000003'::uuid, '0a000001-0000-4000-8000-000000000006'::uuid,
+           '33333333-3333-4333-8333-333333333333'::uuid, 'REG-000000000003', 0,
+           null, null, null, null, null, null
+    union all
+    -- E2 ongoing: att01 Confirmed (self-cancel after start test)
+    select '00000000-0000-4000-8000-000000000004'::uuid, '0a000001-0000-4000-8000-000000000009'::uuid,
+           '33333333-3333-4333-8333-333333333331'::uuid, 'REG-000000000004', 0,
+           null, null, null, null, null, null
+    union all
+    -- E1: one SELF-cancelled registration (att03); confirmed rows appear during REG tests
+    select '00000000-0000-4000-8000-000000000005'::uuid, '0a000001-0000-4000-8000-000000000008'::uuid,
+           '33333333-3333-4333-8333-333333333333'::uuid, 'REG-000000000005', 1,
+           0, null, 'Người tham dự tự hủy', '33333333-3333-4333-8333-333333333333'::uuid, null, null
+    union all
+    -- S1: 4 Confirmed, 1 checked in, 1 Cancelled (SELF)
+    select '00000000-0000-4000-8000-000000000006'::uuid, '0a000001-0000-4000-8000-00000000000a'::uuid,
+           '33333333-3333-4333-8333-333333333331'::uuid, 'REG-000000000006', 0,
+           null, null, null, null, null, null
+    union all
+    select '00000000-0000-4000-8000-000000000007'::uuid, '0a000001-0000-4000-8000-00000000000a'::uuid,
+           '33333333-3333-4333-8333-333333333332'::uuid, 'REG-000000000007', 0,
+           null, null, null, null, null, null
+    union all
+    select '00000000-0000-4000-8000-000000000008'::uuid, '0a000001-0000-4000-8000-00000000000a'::uuid,
+           '33333333-3333-4333-8333-333333333333'::uuid, 'REG-000000000008', 0,
+           null, null, null, null, null, null
+    union all
+    select '00000000-0000-4000-8000-000000000009'::uuid, '0a000001-0000-4000-8000-00000000000a'::uuid,
+           '33333333-3333-4333-8333-333333333335'::uuid, 'REG-000000000009', 0,
+           null, null, null, null, null, '22222222-2222-4222-8222-222222222221'::uuid
+    union all
+    select '00000000-0000-4000-8000-00000000000a'::uuid, '0a000001-0000-4000-8000-00000000000a'::uuid,
+           '33333333-3333-4333-8333-333333333334'::uuid, 'REG-000000000010', 1,
+           0, null, 'Người tham dự tự hủy', '33333333-3333-4333-8333-333333333334'::uuid, null, null
+    union all
+    -- States event: Confirmed + SELF-cancelled + MANAGER-cancelled
+    select '00000000-0000-4000-8000-00000000000b'::uuid, '0a000001-0000-4000-8000-00000000000c'::uuid,
+           '33333333-3333-4333-8333-333333333331'::uuid, 'REG-000000000011', 0,
+           null, null, null, null, null, null
+    union all
+    select '00000000-0000-4000-8000-00000000000c'::uuid, '0a000001-0000-4000-8000-00000000000c'::uuid,
+           '33333333-3333-4333-8333-333333333334'::uuid, 'REG-000000000012', 1,
+           0, null, 'Người tham dự tự hủy', '33333333-3333-4333-8333-333333333334'::uuid, null, null
+    union all
+    select '00000000-0000-4000-8000-00000000000d'::uuid, '0a000001-0000-4000-8000-00000000000c'::uuid,
+           '33333333-3333-4333-8333-333333333335'::uuid, 'REG-000000000013', 1,
+           1, null, 'Sai thông tin đăng ký', '22222222-2222-4222-8222-222222222221'::uuid, null, null
+    union all
+    -- Cancelled event: registration cancelled by EVENT
+    select '00000000-0000-4000-8000-00000000000e'::uuid, '0a000001-0000-4000-8000-00000000000d'::uuid,
+           '33333333-3333-4333-8333-333333333331'::uuid, 'REG-000000000014', 1,
+           2, null, 'Diễn giả bận đột xuất', '22222222-2222-4222-8222-222222222221'::uuid, null, null
+    union all
+    -- Completed event: Confirmed checked in + Confirmed unchecked
+    select '00000000-0000-4000-8000-00000000000f'::uuid, '0a000001-0000-4000-8000-00000000000f'::uuid,
+           '33333333-3333-4333-8333-333333333331'::uuid, 'REG-000000000015', 0,
+           null, null, null, null, null, '22222222-2222-4222-8222-222222222221'::uuid
+    union all
+    select '00000000-0000-4000-8000-000000000010'::uuid, '0a000001-0000-4000-8000-00000000000f'::uuid,
+           '33333333-3333-4333-8333-333333333332'::uuid, 'REG-000000000016', 0,
+           null, null, null, null, null, null
 )
-select md5('registration-' || s.event_id || s.user_id)::uuid,
-       s.event_id,
-       s.user_id,
-       'REG-' || upper(substr(md5('code' || s.event_id || s.user_id), 1, 12)),
-       case when s.is_cancelled then 1 else 0 end,
-       s.registered_at,
-       case when s.is_cancelled then s.source end,
-       case when s.is_cancelled then s.start_at - interval '1 day' end,
-       case when s.is_cancelled then (array['Bận việc đột xuất', 'Thay đổi kế hoạch cá nhân', 'Không thu xếp được thời gian'])[1 + s.source] end,
-       case when s.is_cancelled then case when s.source = 0 then s.user_id else s.owner_id end end,
-       case when not s.is_cancelled and s.is_checked_in and s.hv % 100 < 65 then s.start_at + make_interval(mins => (s.hv % 90)::int) end,
-       case when not s.is_cancelled and s.is_checked_in and s.hv % 100 < 65 then s.owner_id end
-from shaped s;
+insert into registrations (id, event_id, user_id, code, status, registered_at, cancel_source, cancelled_at, cancel_reason, cancelled_by, checked_in_at, checked_in_by)
+select r.id,
+       r.event_id,
+       r.user_id,
+       r.code,
+       r.status,
+       least(e.start_at - interval '1 day', now() - interval '2 hours', coalesce(e.cancelled_at, now()) - interval '2 hours'),
+       r.cancel_source,
+       case when r.cancel_source = 2 then e.cancelled_at
+            when r.cancel_source is not null then least(e.start_at, now()) - interval '30 minutes'
+       end,
+       r.cancel_reason,
+       r.cancelled_by,
+       case when r.checked_in_by is not null then e.start_at + interval '10 minutes' end,
+       r.checked_in_by
+from regs r
+join events e on e.id = r.event_id;
